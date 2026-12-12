@@ -118,6 +118,37 @@
   .t-meal  {--tc:#f2994a;--tcs:#fdeedf}
   .t-move  {--tc:#55b47e;--tcs:#e3f4ea}
   .t-other {--tc:#8a8fa3;--tcs:#f0f1f5}
+  /* ===== 表示の切り替え ===== */
+  .viewsw{display:flex;background:#ebe4f7;border-radius:999px;padding:4px;margin:14px 0 0}
+  .viewsw button{flex:1;border:0;background:transparent;border-radius:999px;padding:8px 4px;font-size:.92rem;color:var(--muted);white-space:nowrap}
+  .viewsw button.on{background:#fff;color:var(--accent);font-weight:700;box-shadow:var(--shadow)}
+
+  /* ===== 泊まるホテル（日付の下） ===== */
+  .stay{display:flex;align-items:center;gap:6px;font-size:.85rem;color:#1f7a73;background:#e0f4f2;border-radius:10px;padding:4px 10px;margin:-2px 0 8px;white-space:nowrap;overflow:hidden}
+  .stay span{overflow:hidden;text-overflow:ellipsis}
+
+  /* ===== 一覧表 ===== */
+  .tl{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+  .row{position:relative;display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 10px 9px 12px}
+  .row:first-child{border-top:0}
+  .row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tc,#8a8fa3)}
+  .row:active{background:var(--accent-soft)}
+  .row .rt{flex:none;width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.5}
+  .row .rt.none{color:var(--muted);font-weight:500;font-size:.75rem;padding-top:3px}
+  .row .rb{flex:1;min-width:0;display:block}
+  .row .r1{display:flex;align-items:center;gap:6px;min-width:0;line-height:1.5}
+  .row .r1 .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+  .row .r1 .chip{flex:none}
+  .row .r2{display:block;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .r2.warn{color:var(--warn)}
+  .row .mk{flex:none;font-size:.8rem;opacity:.75}
+  .row .go{flex:none;color:#c9bfe0;align-self:center;font-size:1.2rem;line-height:1}
+  .row.ghost{background:#fbf9fe}
+  .row.ghost .tt{font-weight:500;color:#4b4560}
+  .sheet .det{margin-left:0}
+  .sheet .det .ln .tx{white-space:normal}
+  .sheet .item{box-shadow:none;margin-top:4px}
+  .sheet .item .ttl .tt{white-space:normal}
   .addday{background:transparent;border:1.5px dashed #d9cdee;color:var(--muted);border-radius:16px;padding:8px;width:100%;font-size:.88rem;margin-top:2px}
   .empty-day{color:var(--muted);font-size:.9rem;padding:4px 2px}
   .empty{text-align:center;padding:30px 16px}
@@ -173,9 +204,10 @@
   @media print{
     body{padding:0;background:#fff}
     header{background:#fff;color:#000;border-bottom:2px solid #000;border-radius:0}
-    .sky,.sky2,.castle,.hdr-btn,.edit-btn,.clocks,.dirty,.bottombar,.addday,.tdiff-card,.overlay,.toast{display:none!important}
+    .sky,.sky2,.castle,.hdr-btn,.edit-btn,.clocks,.dirty,.bottombar,.addday,.tdiff-card,.overlay,.toast,.viewsw,.row .go{display:none!important}
     h1{text-shadow:none}
-    .item{break-inside:avoid;box-shadow:none}
+    .item,.row{break-inside:avoid;box-shadow:none}
+    .tl{box-shadow:none}
     .day h2 .n{background:#000;box-shadow:none}
   }
 </style>
@@ -345,7 +377,7 @@ async function decodeData(code){
 const TYPES = {
   meet:  {icon:'🚩', label:'集合',   ph:'例：羽田空港 第3ターミナル 2階に集合'},
   flight:{icon:'✈️', label:'飛行機', ph:'例：羽田 → トロント（便名）'},
-  hotel: {icon:'🏨', label:'ホテル', ph:'例：ディズニーのホテルにチェックイン'},
+  hotel: {icon:'🏨', label:'ホテル', ph:'例：ディズニー オールスター・ムービー・リゾート'},
   sight: {icon:'🏰', label:'観光', ph:'例：マジックキングダム'},
   meal:  {icon:'🍽️', label:'食事',   ph:'例：パークのレストランで夕食'},
   move:  {icon:'🚌', label:'移動',   ph:'例：空港からホテルへ送迎バス'},
@@ -386,18 +418,20 @@ function normalize(d){
     flightNo: x.type === 'flight' ? str(x.flightNo, 20) : '',
     place: str(x.place, 300),
     memo: str(x.memo, 2000),
+    url: typeof x.url === 'string' && x.url.length <= 1000 && /^https?:\/\/\S+$/i.test(x.url) ? x.url : '',
   }));
   return s;
 }
 // ===== CORE END =====
 
 // ----- storage -----
-const KEY = 'family-trip-v1', KEY_DIRTY = 'family-trip-dirty', KEY_NAME = 'family-trip-myname';
+const KEY = 'family-trip-v1', KEY_DIRTY = 'family-trip-dirty', KEY_NAME = 'family-trip-myname', KEY_VIEW = 'family-trip-view';
 const ls = {
   get(k){ try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v){ try { localStorage.setItem(k, v); } catch {} },
 };
 let state = blank();
+let view = ls.get(KEY_VIEW) === 'card' ? 'card' : 'list'; // 見かたはこのスマホだけの設定（リンクには入れない）
 let tdiffOpen = false;
 let last = {date:'', tz:''};
 const isDirty = () => ls.get(KEY_DIRTY) === '1';
@@ -443,7 +477,11 @@ function render(){
   $('#dirtyBar').hidden = !isDirty();
   renderClocks();
   const main = $('#main');
-  main.replaceChildren(renderTdiff(), ...(state.items.length ? renderDays() : [renderEmpty()]));
+  main.replaceChildren(renderTdiff(), ...(state.items.length ? [renderViewSwitch(), ...renderDays()] : [renderEmpty()]));
+}
+function renderViewSwitch(){
+  const b = (v, label) => h('button', {type:'button', class: view === v ? 'on' : '', onclick: () => { view = v; ls.set(KEY_VIEW, v); render(); }}, label);
+  return h('div', {class:'viewsw', role:'group', 'aria-label':'見かた'}, b('list', '📋 一覧表'), b('card', '🗂 くわしく'));
 }
 function renderClocks(){
   const now = Date.now();
@@ -517,6 +555,8 @@ function renderDays(){
     entries.push({it, date: it.date, ts: toInstant(it.date, it.time, it.tz)});
     if (hasArr(it.type) && it.endDate && it.endDate !== it.date)
       entries.push({it, ghost: true, date: it.endDate, ts: toInstant(it.endDate, it.endTime, it.endTz || it.tz)});
+    if (it.type === 'hotel' && it.endDate > it.date)
+      entries.push({it, ghost: true, checkout: true, date: it.endDate, ts: toInstant(it.endDate, it.endTime || '10:00', it.tz)});
   }
   const layover = computeLayovers();
   for (const e of entries) if (!e.ghost) e.layover = layover[e.it.id];
@@ -527,9 +567,13 @@ function renderDays(){
   if (span <= 40){ dates = []; for (let i = 0; i <= span; i++) dates.push(addDays(first, i)); }
   return dates.map(date => {
     const list = (byDate[date] || []).sort((a, b) => a.ts - b.ts);
+    const stay = stayOn(date);
     return h('section', {class:'day'},
       h('h2', null, h('span', {class:'n'}, `${dayDiff(first, date) + 1}日目`), fmtDate(date)),
-      list.length ? list.map(renderEntry) : h('div', {class:'empty-day'}, '予定なし'),
+      stay ? h('div', {class:'stay'}, '🏨', h('span', null, `泊まり：${stay}`)) : null,
+      !list.length ? h('div', {class:'empty-day'}, '予定なし')
+        : view === 'list' ? h('div', {class:'tl'}, list.map(e => renderRow(e)))
+        : list.map(e => renderEntry(e)),
       h('button', {class:'addday', type:'button', onclick: () => openEdit(null, {date})}, `＋ ${fmtShort(date)} に予定を追加`));
   });
 }
@@ -549,12 +593,82 @@ function jstAt(date, time, tz){
 function mapLink(place){
   return h('a', {href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place), target:'_blank', rel:'noopener'}, '地図');
 }
+// 貼りつけたリンクを整える（https:// が抜けていたら補う）。使えない形なら ''
+function fixUrl(v){
+  v = (v || '').trim();
+  if (!v) return '';
+  if (!/^https?:\/\//i.test(v) && /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v)) v = 'https://' + v;
+  return v.length <= 1000 && /^https?:\/\/\S+$/i.test(v) ? v : '';
+}
+function hostOf(url){ try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } }
+function webLink(url){ return h('a', {href: url, target:'_blank', rel:'noopener noreferrer'}, 'ひらく'); }
+// ホテル：チェックアウトの日が入っていれば、その前の晩まで毎晩「泊まり」に出す
+const nightsOf = it => it.endDate > it.date ? dayDiff(it.date, it.endDate) : 1;
+function stayOn(date){
+  const names = state.items.filter(i => i.type === 'hotel' && date >= i.date && date < addDays(i.date, nightsOf(i)))
+    .map(i => i.title || 'ホテル');
+  return [...new Set(names)].join('・');
+}
+
+// ----- 一覧表の1行：時刻｜予定（2行目にひとこと）。押すと詳細 -----
+function renderRow(e){
+  const it = e.it, T = TYPES[it.type];
+  let time, tz, title, sub = [], warn = false;
+  if (e.checkout){
+    time = it.endTime; tz = it.tz; title = it.title || 'ホテル';
+    sub.push(`チェックアウト・${fmtShort(it.date)}から${nightsOf(it)}泊`);
+  } else if (e.ghost){
+    time = it.endTime; tz = it.endTz || it.tz; title = `到着：${it.title || T.label}`;
+    sub.push(`${fmtShort(it.date)} に出発${it.flightNo ? '（' + it.flightNo + '）' : ''}`);
+  } else {
+    time = it.time; tz = it.tz; title = it.title || T.label;
+    if (it.type === 'hotel') sub.push('チェックイン');
+    const a = arrivalInfo(it), lay = e.layover;
+    if (lay){
+      if (lay.gap <= 0){ sub.push('⚠️ 前の便が着く前に出発'); warn = true; }
+      else { sub.push(`🔁 乗り継ぎ 約${fmtDur(lay.gap)}`); if (lay.gap < SHORT_LAYOVER) warn = true; }
+    }
+    if (it.flightNo) sub.push(it.flightNo);
+    if (a){
+      sub.push(`→ ${hm(it.endTime)} ${a.at}着${a.dd ? '（' + relDay(a.dd) + '）' : ''}`);
+      if (a.dur != null && a.dur <= 0) warn = true;
+    }
+    if (it.type === 'hotel'){ if (it.endDate > it.date) sub.push(`${nightsOf(it)}泊（${fmtShort(it.endDate)}まで）`); }
+    else if (!hasArr(it.type) && it.endTime) sub.push(`〜${hm(it.endTime)}`);
+    if (it.place && it.type !== 'flight') sub.push(it.place);
+  }
+  return h('button', {type:'button', class:`row t-${it.type}${e.ghost ? ' ghost' : ''}`, onclick: () => openDetail(e)},
+    h('span', {class: 'rt' + (time ? '' : ' none')}, time ? hm(time) : '未定'),
+    h('span', {class:'rb'},
+      h('span', {class:'r1'}, h('span', null, T.icon), h('span', {class:'tt'}, title), tz !== state.mainTz ? chip(tz) : null),
+      sub.length ? h('span', {class: 'r2' + (warn ? ' warn' : '')}, sub.join('・')) : null),
+    !e.ghost && it.url ? h('span', {class:'mk', title:'リンクあり'}, '🔗') : null,
+    !e.ghost && it.memo ? h('span', {class:'mk', title:'メモあり'}, '📝') : null,
+    h('span', {class:'go', 'aria-hidden':'true'}, '›'));
+}
+function openDetail(e){
+  const it = e.it;
+  openSheet(
+    renderEntry(e, true),
+    h('div', {class:'btns'},
+      h('button', {class:'btn primary', type:'button', onclick: () => openEdit(it.id)}, '✏️ この予定を直す'),
+      h('button', {class:'btn plain', type:'button', onclick: closeSheet}, 'とじる')));
+}
+
 // 一覧のカード：押さなくても詳細が見える。1項目1行（収まらなければ…で省略）、メモだけは全文
-function renderEntry(e){
+function renderEntry(e, inSheet){
   const it = e.it, T = TYPES[it.type], fl = it.type === 'flight';
-  const editBtn = h('button', {class:'edit-btn', type:'button', onclick: () => openEdit(it.id)}, '✏️ 編集');
+  const editBtn = inSheet ? null : h('button', {class:'edit-btn', type:'button', onclick: () => openEdit(it.id)}, '✏️ 編集');
   const ln = (txt, cls, ...extra) => h('div', {class: 'ln' + (cls ? ' ' + cls : '')}, h('span', {class:'tx'}, txt), extra);
 
+  if (e.checkout){
+    return h('div', {class:`item ghost t-${it.type}`},
+      h('div', {class:'top'},
+        h('div', {class:'when'}, h('span', {class: 'hm' + (it.endTime ? '' : ' none')}, it.endTime ? hm(it.endTime) : '時間未定'), chip(it.tz)),
+        editBtn),
+      h('div', {class:'ttl'}, h('span', {class:'ic'}, T.icon), h('span', {class:'tt'}, `チェックアウト：${it.title || 'ホテル'}`)),
+      h('div', {class:'det'}, ln(`${fmtShort(it.date)} から ${nightsOf(it)}泊`)));
+  }
   if (e.ghost){
     return h('div', {class:`item ghost t-${it.type}`},
       h('div', {class:'top'},
@@ -569,6 +683,8 @@ function renderEntry(e){
   const lines = [];
   const a = arrivalInfo(it), lay = e.layover;
   if (fl && it.flightNo) lines.push(ln(`🎫 便名 ${it.flightNo}`));
+  if (it.type === 'hotel' && it.endDate > it.date)
+    lines.push(ln(`🛏 ${nightsOf(it)}泊（${fmtShort(it.endDate)}${it.endTime ? ' ' + hm(it.endTime) : ''} チェックアウト）`));
   if (lay){
     if (lay.gap <= 0) lines.push(ln('⚠️ 前の便が着く前に出発になっています', 'warn'));
     else lines.push(ln(`🔁 ${lay.at}で乗り継ぎ 約${fmtDur(lay.gap)}${lay.gap < SHORT_LAYOVER ? '（短め）' : ''}`, lay.gap < SHORT_LAYOVER ? 'warn' : ''));
@@ -585,16 +701,17 @@ function renderEntry(e){
   else if (a && a.endTz !== 'Asia/Tokyo') lines.push(ln(`🇯🇵 到着時の日本は ${jstAt(a.endDate, it.endTime, a.endTz)}`, 'jst'));
   if (a && a.back) lines.push(ln('🌏 時差で、出発より前の時刻に着きます', 'note'));
   if (it.place) lines.push(ln(`📌 ${it.place}`, 'place', mapLink(it.place)));
+  if (it.url) lines.push(ln(`🔗 ${hostOf(it.url)}`, 'url', webLink(it.url)));
   if (it.memo) lines.push(h('div', {class:'memo'}, it.memo));
 
   return h('div', {class:`item t-${it.type}`},
     h('div', {class:'top'},
       h('div', {class:'when'},
         h('span', {class: 'hm' + (it.time ? '' : ' none')}, it.time ? hm(it.time) : '時間未定'),
-        !hasArr(it.type) && it.endTime ? h('span', {class:'until'}, `〜 ${hm(it.endTime)}`) : null,
+        !hasArr(it.type) && it.type !== 'hotel' && it.endTime ? h('span', {class:'until'}, `〜 ${hm(it.endTime)}`) : null,
         chip(it.tz)),
       editBtn),
-    h('div', {class:'ttl'}, h('span', {class:'ic'}, T.icon), h('span', {class:'tt'}, it.title || T.label)),
+    h('div', {class:'ttl'}, h('span', {class:'ic'}, T.icon), h('span', {class:'tt'}, (it.type === 'hotel' ? 'チェックイン：' : '') + (it.title || T.label))),
     lines.length ? h('div', {class:'det'}, lines) : null);
 }
 
@@ -609,7 +726,7 @@ function tzSelect(id, value){
 function openEdit(id, preset){
   const orig = id ? state.items.find(i => i.id === id) : null;
   const it = orig ? {...orig} : {
-    id: uid(), type: 'sight', title: '', time: '', endDate: '', endTime: '', endTz: '', from: '', to: '', flightNo: '', place: '', memo: '',
+    id: uid(), type: 'sight', title: '', time: '', endDate: '', endTime: '', endTz: '', from: '', to: '', flightNo: '', place: '', memo: '', url: '',
     date: last.date || refDateForNew(), tz: last.tz || state.mainTz, ...(preset || {})};
   let type = it.type;
   const typeBtns = Object.entries(TYPES).map(([k, T]) =>
@@ -624,7 +741,9 @@ function openEdit(id, preset){
   const fPlace = h('input', {type:'text', value: it.place, placeholder:'例：Magic Kingdom Park, Orlando'});
   const fMemo = h('textarea', {placeholder:'予約番号、集合場所、持ち物など'}, it.memo);
   const fFlightNo = h('input', {type:'text', id:'f_flightno', value: it.flightNo || '', placeholder:'例：AC 2、NH 112', autocapitalize:'characters', autocomplete:'off'});
+  const fUrl = h('input', {type:'text', value: it.url || '', placeholder:'例：https://www.veltra.com/…', inputMode:'url', autocapitalize:'off', autocomplete:'off', spellcheck: false});
   const calc = h('div', {class:'calc'});
+  const outCalc = h('div', {class:'calc'});
   const startLbl = h('span');
   const titleLbl = h('span'), titleHint = h('span', {class:'hint'});
   const titleWrap = h('div', {class:'f'}, h('label', {for:'f_title'}, titleLbl, ' ', titleHint), fTitle);
@@ -675,7 +794,7 @@ function openEdit(id, preset){
     flightNoWrap.hidden = !fl;
     placeWrap.hidden = fl;
     titleWrap.hidden = !!(fl && from && to);
-    titleLbl.textContent = fl ? '区間' : 'なにをする？';
+    titleLbl.textContent = fl ? '区間' : type === 'hotel' ? 'ホテルの名前' : 'なにをする？';
     titleHint.textContent = fl ? '（例：トロント → ニューヨーク）' : '';
     fMemo.placeholder = fl ? '予約番号、座席、乗り継ぎの注意など' : '予約番号、集合場所、持ち物など';
     upd();
@@ -690,6 +809,11 @@ function openEdit(id, preset){
     endTzWrap,
     calc);
   const endOnly = h('div', {class:'f'}, h('label', null, '終わる時刻 ', h('span', {class:'hint'}, '（空でもOK）')));
+  // ホテル：チェックアウトの日（入れると、泊まる日すべてにホテル名が出る）
+  const outRow = h('div', {class:'row2'});
+  const outBox = h('div', {class:'box'},
+    h('div', {class:'f'}, h('span', {class:'lbl'}, 'チェックアウトの日と時刻 ', h('span', {class:'hint'}, '（空でもOK）')), outRow),
+    outCalc);
   const endSlot = h('div');
   let endTzTouched = !!it.endTz;
   fEndTz.addEventListener('change', () => endTzTouched = true);
@@ -703,12 +827,23 @@ function openEdit(id, preset){
     typeBtns.forEach((b, i) => b.className = Object.keys(TYPES)[i] === k ? 'on' : '');
     fTitle.placeholder = TYPES[k].ph;
     if (!endTzTouched) fEndTz.value = defaultEndTz(k, fTz.value);
-    startLbl.textContent = hasArr(k) ? '出発の日にちと時刻' : '日にちと時刻';
-    (hasArr(k) ? arrRow : endOnly).append(fEndTime);
-    endSlot.replaceChildren(hasArr(k) ? arrBox : endOnly);
+    startLbl.textContent = hasArr(k) ? '出発の日にちと時刻' : k === 'hotel' ? 'チェックインの日にちと時刻' : '日にちと時刻';
+    if (k === 'hotel'){
+      outRow.append(fEndDate, fEndTime);
+      endSlot.replaceChildren(outBox);
+    } else {
+      arrRow.prepend(fEndDate);
+      (hasArr(k) ? arrRow : endOnly).append(fEndTime);
+      endSlot.replaceChildren(hasArr(k) ? arrBox : endOnly);
+    }
     applyAir();
   }
   function upd(){
+    if (type === 'hotel'){
+      const n = fDate.value && fEndDate.value > fDate.value ? dayDiff(fDate.value, fEndDate.value) : 0;
+      outCalc.textContent = n ? `🛏 ${n}泊（毎晩の見出しにホテル名が出ます）` : 'チェックアウトの日を入れると、泊まる日すべてにホテル名が出ます';
+      return;
+    }
     calc.className = 'calc';
     if (!hasArr(type) || !fDate.value || !fTime.value || !fEndTime.value){ calc.textContent = ''; return; }
     const dep = toInstant(fDate.value, fTime.value, fTz.value);
@@ -717,18 +852,19 @@ function openEdit(id, preset){
     calc.textContent = `⏱ ${type === 'flight' ? '飛行時間' : '所要時間'} 約${fmtDur(arr - dep)}（時差を計算ずみ）`;
   }
   function collect(){
-    const ha = hasArr(type), fl = type === 'flight';
+    const ha = hasArr(type), fl = type === 'flight', ho = type === 'hotel';
     return {...it, type, title: fl && from && to ? autoTitleOf() : fTitle.value.trim(),
       date: fDate.value, time: fTime.value, tz: fTz.value,
-      endDate: ha && fEndTime.value ? (fEndDate.value || fDate.value) : '',
+      endDate: ha && fEndTime.value ? (fEndDate.value || fDate.value) : ho && fEndDate.value > fDate.value ? fEndDate.value : '',
       endTime: fEndTime.value, endTz: ha && fEndTime.value ? fEndTz.value : '',
       from: fl ? from : '', to: fl ? to : '',
       flightNo: fl ? fFlightNo.value.trim().toUpperCase() : '',
-      place: fl ? '' : fPlace.value.trim(), memo: fMemo.value.trim()};
+      place: fl ? '' : fPlace.value.trim(), memo: fMemo.value.trim(), url: fixUrl(fUrl.value)};
   }
   function save(){
     const n = collect();
     if (!n.date){ alert('日にちを入れてください'); return; }
+    if (fUrl.value.trim() && !n.url){ alert('リンクの形が正しくないようです。ページのアドレス（https://〜）をそのまま貼りつけてください'); fUrl.focus(); return; }
     if (orig) Object.assign(orig, n); else state.items.push(n);
     last = {date: n.date, tz: hasArr(n.type) && n.endTz ? n.endTz : n.tz};
     closeSheet(); commit(); toast('保存しました');
@@ -755,6 +891,7 @@ function openEdit(id, preset){
     tzWrap,
     endSlot,
     placeWrap,
+    h('div', {class:'f'}, h('label', null, 'リンク ', h('span', {class:'hint'}, '（予約やツアーのページ・空でもOK）')), fUrl),
     h('div', {class:'f'}, h('label', null, 'メモ'), fMemo),
     h('div', {class:'btns'},
       h('button', {class:'btn primary', type:'button', onclick: save}, '保存する'),
@@ -859,15 +996,15 @@ function openShare(){
 }
 
 function loadSample(){
-  const S = (o) => ({id: uid(), time:'', endDate:'', endTime:'', endTz:'', place:'', memo:'', ...o});
+  const S = (o) => ({id: uid(), time:'', endDate:'', endTime:'', endTz:'', place:'', memo:'', url:'', ...o});
   const O = 'America/New_York', T = 'America/Toronto', J = 'Asia/Tokyo';
   state.items = [
     S({type:'meet', title:'（見本）羽田空港に集合', date:'2027-05-12', time:'13:30', tz:J, place:'羽田空港 第3ターミナル', memo:'パスポートを忘れずに！'}),
     S({type:'flight', title:'（見本）羽田 → トロント', from:'HND', to:'YYZ', date:'2027-05-12', time:'16:00', tz:J, endDate:'2027-05-12', endTime:'15:00', endTz:T, flightNo:'XX 001', memo:'便名は見本です\n予約番号：（ここに入れる）'}),
     S({type:'flight', title:'（見本）トロント → オーランド', from:'YYZ', to:'MCO', date:'2027-05-12', time:'18:00', tz:T, endDate:'2027-05-12', endTime:'20:45', endTz:O, flightNo:'XX 002'}),
     S({type:'move', title:'（見本）空港からホテルへ', date:'2027-05-12', time:'21:30', tz:O, endDate:'2027-05-12', endTime:'22:30', endTz:O, place:'Orlando International Airport'}),
-    S({type:'hotel', title:'（見本）ディズニーのホテルにチェックイン', date:'2027-05-12', time:'22:30', tz:O}),
-    S({type:'sight', title:'（見本）マジックキングダム', date:'2027-05-13', time:'09:00', tz:O, place:'Magic Kingdom Park, Orlando'}),
+    S({type:'hotel', title:'（見本）ディズニーのホテル', date:'2027-05-12', time:'22:30', tz:O, endDate:'2027-05-17', endTime:'07:30', memo:'予約番号：（ここに入れる）'}),
+    S({type:'sight', title:'（見本）マジックキングダム', date:'2027-05-13', time:'09:00', tz:O, place:'Magic Kingdom Park, Orlando', url:'https://disneyworld.disney.go.com/destinations/magic-kingdom/'}),
     S({type:'meal', title:'（見本）退職おつかれさまディナー', date:'2027-05-13', time:'19:00', endTime:'21:00', tz:O, memo:'お父さんには内緒でケーキを予約'}),
     S({type:'sight', title:'（見本）エプコット', date:'2027-05-14', time:'09:00', tz:O, place:'EPCOT, Orlando'}),
     S({type:'sight', title:'（見本）ハリウッド・スタジオ', date:'2027-05-15', time:'09:00', tz:O, place:"Disney's Hollywood Studios, Orlando"}),
