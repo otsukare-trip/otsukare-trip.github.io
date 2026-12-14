@@ -190,6 +190,28 @@
   .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#2e2470;color:#fff;padding:10px 18px;border-radius:999px;z-index:30;max-width:90%;font-size:.92rem;text-align:center;box-shadow:0 6px 20px rgba(46,36,112,.35)}
   .toast[hidden]{display:none}
 
+  /* ===== 準備リスト ===== */
+  .pagesw{margin-top:14px}
+  .pagesw button{padding:10px 4px;font-size:1rem}
+  .pagesw .cnt{display:inline-block;background:var(--pink);color:#fff;border-radius:999px;font-size:.72rem;padding:0 7px;margin-left:5px;font-weight:700;vertical-align:1px}
+  .ck{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line);padding:2px 8px 2px 4px}
+  .ck:first-child{border-top:0}
+  .ck.done{background:#fbf9fe}
+  .cbox{flex:none;width:46px;height:46px;border:0;background:none;display:flex;align-items:center;justify-content:center;padding:0}
+  .cbox .cb{width:28px;height:28px;border-radius:50%;border:2px solid #c9bfe0;background:#fff;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:1rem;line-height:1}
+  .ck.done .cbox .cb,.ck.on .cbox .cb{background:var(--grad);border-color:transparent}
+  .cbody{flex:1;min-width:0;text-align:left;background:none;border:0;padding:7px 4px;display:block}
+  .cbody .ct{display:block;font-weight:700;line-height:1.5;word-break:break-word}
+  .ck.done .ct{text-decoration:line-through;color:var(--muted);font-weight:400}
+  .ck .r2{display:block;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ck .r2.warn{color:var(--warn)}
+  .ck .go{flex:none;color:#c9bfe0;font-size:1.2rem;line-height:1}
+  .addrow{display:flex;gap:8px;margin-top:8px}
+  .addrow .addday{margin:0}
+  .sugg .ck{cursor:pointer}
+  .names{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .names button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:.88rem}
+
   @media (max-width:480px){
     html{font-size:16px}
     h1{font-size:1.18rem}
@@ -201,7 +223,7 @@
   @media print{
     body{padding:0;background:#fff}
     header{background:#fff;color:#000;border-bottom:2px solid #000;border-radius:0}
-    .sky,.sky2,.castle,.hdr-btn,.edit-btn,.clocks,.dirty,.bottombar,.addday,.tdiff-card,.overlay,.toast,.viewsw,.row .go{display:none!important}
+    .sky,.sky2,.castle,.hdr-btn,.edit-btn,.clocks,.dirty,.bottombar,.addday,.tdiff-card,.overlay,.toast,.viewsw,.row .go,.addrow,.ck .go{display:none!important}
     h1{text-shadow:none}
     .item,.row{break-inside:avoid;box-shadow:none}
     .tl{box-shadow:none}
@@ -351,8 +373,11 @@ async function pipeBytes(bytes, stream){
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 }
 function compact(s){
-  return {v:1, title:s.title, mainTz:s.mainTz, updatedBy:s.updatedBy, updatedAt:s.updatedAt,
+  const o = {v:1, title:s.title, mainTz:s.mainTz, updatedBy:s.updatedBy, updatedAt:s.updatedAt,
     items:s.items.map(it => { const o = {}; for (const k in it) if (it[k] !== '') o[k] = it[k]; return o; })};
+  if (s.checks && s.checks.length)
+    o.checks = s.checks.map(c => { const o = {}; for (const k in c) if (c[k] !== '' && c[k] !== false) o[k] = c[k] === true ? 1 : c[k]; return o; });
+  return o;
 }
 async function encodeData(s){
   const bytes = new TextEncoder().encode(JSON.stringify(compact(s)));
@@ -392,7 +417,12 @@ const isTime = v => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v);
 const str = (v, n) => (typeof v === 'string' ? v : '').slice(0, n);
 const uid = () => Math.random().toString(36).slice(2, 9);
 
-function blank(){ return {v:1, title:'親父 定年退職おつかれさま旅行', mainTz:'America/New_York', items:[], updatedBy:'', updatedAt:0}; }
+function blank(){ return {v:1, title:'親父 定年退職おつかれさま旅行', mainTz:'America/New_York', items:[], checks:[], updatedBy:'', updatedAt:0}; }
+// 準備リスト：やること（手配など）と持ち物
+const CATS = {
+  todo:{icon:'📝', label:'やること', ph:'例：ESTAを申請する'},
+  pack:{icon:'🧳', label:'持ち物',   ph:'例：モバイルバッテリー'},
+};
 function normalize(d){
   if (!d || typeof d !== 'object' || !Array.isArray(d.items)) throw new Error('bad');
   const s = blank();
@@ -417,18 +447,23 @@ function normalize(d){
     memo: str(x.memo, 2000),
     url: typeof x.url === 'string' && x.url.length <= 1000 && /^https?:\/\/\S+$/i.test(x.url) ? x.url : '',
   }));
+  s.checks = (Array.isArray(d.checks) ? d.checks : [])
+    .filter(x => x && typeof x === 'object' && CATS[x.cat] && typeof x.text === 'string' && x.text.trim()).slice(0, 500)
+    .map(x => ({id: str(x.id, 20) || uid(), cat: x.cat, text: str(x.text, 200), done: !!x.done,
+      who: str(x.who, 30), due: isDate(x.due) ? x.due : '', memo: str(x.memo, 1000)}));
   return s;
 }
 // ===== CORE END =====
 
 // ----- storage -----
-const KEY = 'family-trip-v1', KEY_DIRTY = 'family-trip-dirty', KEY_NAME = 'family-trip-myname', KEY_VIEW = 'family-trip-view';
+const KEY = 'family-trip-v1', KEY_DIRTY = 'family-trip-dirty', KEY_NAME = 'family-trip-myname', KEY_VIEW = 'family-trip-view', KEY_PAGE = 'family-trip-page';
 const ls = {
   get(k){ try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v){ try { localStorage.setItem(k, v); } catch {} },
 };
 let state = blank();
 let view = ls.get(KEY_VIEW) === 'card' ? 'card' : 'list'; // 見かたはこのスマホだけの設定（リンクには入れない）
+let page = ls.get(KEY_PAGE) === 'prep' ? 'prep' : 'plan'; // 行程／準備リスト（このスマホだけの設定）
 let tdiffOpen = false;
 let last = {date:'', tz:''};
 const isDirty = () => ls.get(KEY_DIRTY) === '1';
@@ -473,8 +508,16 @@ function render(){
   $('#updated').textContent = state.updatedAt ? `最終更新 ${who(state)}` : 'まだ家族に送っていません';
   $('#dirtyBar').hidden = !isDirty();
   renderClocks();
+  $('#btnAdd').textContent = page === 'prep' ? '＋ やること・持ち物' : '＋ 予定を追加';
   const main = $('#main');
-  main.replaceChildren(renderTdiff(), ...(state.items.length ? [renderViewSwitch(), ...renderDays()] : [renderEmpty()]));
+  main.replaceChildren(renderPageSwitch(), ...(page === 'prep' ? renderPrep()
+    : [renderTdiff(), ...(state.items.length ? [renderViewSwitch(), ...renderDays()] : [renderEmpty()])]));
+}
+function renderPageSwitch(){
+  const left = state.checks.filter(c => !c.done).length;
+  const b = (p, ...label) => h('button', {type:'button', class: page === p ? 'on' : '', onclick: () => { page = p; ls.set(KEY_PAGE, p); render(); window.scrollTo(0, 0); }}, label);
+  return h('div', {class:'viewsw pagesw', role:'group', 'aria-label':'ページ'},
+    b('plan', '🗓 行程'), b('prep', '✅ 準備リスト', left ? h('span', {class:'cnt'}, `あと${left}`) : null));
 }
 function renderViewSwitch(){
   const b = (v, label) => h('button', {type:'button', class: view === v ? 'on' : '', onclick: () => { view = v; ls.set(KEY_VIEW, v); render(); }}, label);
@@ -710,6 +753,158 @@ function renderEntry(e, inSheet){
       editBtn),
     h('div', {class:'ttl'}, h('span', {class:'ic'}, T.icon), h('span', {class:'tt'}, (it.type === 'hotel' ? 'チェックイン：' : '') + (it.title || T.label))),
     lines.length ? h('div', {class:'det'}, lines) : null);
+}
+
+// ----- 準備リスト -----
+const SUGGEST = {
+  todo: [
+    ['パスポートの有効期限を確認する', '期限が近い人は早めに更新'],
+    ['ESTA（アメリカ入国の申請）をする', '公式サイトから申請。高い代行サイトに注意'],
+    ['eTA（カナダ乗り継ぎの申請）をする', 'トロントで乗り継ぐだけでも必要'],
+    ['航空券を予約する'],
+    ['ホテルを予約する'],
+    ['パークのチケットを買う'],
+    ['海外旅行保険に入る', 'クレジットカード付きの保険で足りるかも確認'],
+    ['レストランを予約する', 'ディズニーのレストランは60日前から予約できる'],
+    ['ディズニーの公式アプリを入れる', 'My Disney Experience'],
+    ['スマホの通信を用意する', 'eSIM・海外Wi-Fiなど'],
+    ['空港までの行き方を決める'],
+    ['ドルに両替する（少しだけ）'],
+    ['予約の控えを印刷する', '航空券・ホテル・チケット'],
+  ],
+  pack: [
+    ['パスポート'],
+    ['航空券の控え（eチケット）'],
+    ['ESTA・eTAの控え'],
+    ['クレジットカード'],
+    ['現金（ドル・円）'],
+    ['海外旅行保険の証書'],
+    ['スマホ・充電器'],
+    ['モバイルバッテリー', '預ける荷物には入れず、機内に持ち込む'],
+    ['常備薬'],
+    ['日焼け止め・サングラス・帽子'],
+    ['歩きやすい靴'],
+    ['雨がっぱ（ポンチョ）'],
+    ['羽織るもの', '機内や室内は冷房で寒い'],
+    ['着替え'],
+    ['洗面用具'],
+    ['機内用（スリッパ・アイマスク・耳せん）'],
+  ],
+};
+const todayJst = () => wallIn('Asia/Tokyo', Date.now()).date;
+const dueKey = c => c.due || '9999';
+function renderPrep(){
+  return Object.keys(CATS).map(cat => {
+    const C = CATS[cat], list = state.checks.filter(c => c.cat === cat);
+    const done = list.filter(c => c.done).length;
+    const order = [...list.filter(c => !c.done).sort((a, b) => dueKey(a) < dueKey(b) ? -1 : dueKey(a) > dueKey(b) ? 1 : 0), ...list.filter(c => c.done)];
+    return h('section', {class:'day'},
+      h('h2', null, h('span', {class:'n'}, `${C.icon} ${C.label}`), list.length ? `${done} / ${list.length} 済み` : ''),
+      list.length ? h('div', {class:'tl'}, order.map(renderCheck))
+        : h('div', {class:'empty-day'}, 'まだありません。「おすすめから選ぶ」で、よくある項目をまとめて入れられます'),
+      h('div', {class:'addrow'},
+        h('button', {class:'addday', type:'button', onclick: () => openCheckEdit(null, {cat})}, `＋ ${C.label}を追加`),
+        h('button', {class:'addday', type:'button', onclick: () => openSuggest(cat)}, '💡 おすすめから選ぶ')));
+  });
+}
+function renderCheck(c){
+  const late = !c.done && c.due && c.due < todayJst();
+  const sub = [];
+  if (c.who) sub.push(`👤 ${c.who}`);
+  if (c.due) sub.push(`📅 ${fmtShort(c.due)}まで${late ? '（過ぎています）' : ''}`);
+  return h('div', {class: 'ck' + (c.done ? ' done' : '')},
+    h('button', {type:'button', class:'cbox', 'aria-label': c.done ? '済みを取り消す' : '済みにする', 'aria-pressed': String(c.done),
+      onclick: () => { c.done = !c.done; commit(); }}, h('span', {class:'cb'}, c.done ? '✓' : '')),
+    h('button', {type:'button', class:'cbody', onclick: () => openCheckEdit(c.id)},
+      h('span', {class:'ct'}, c.text),
+      sub.length ? h('span', {class: 'r2' + (late ? ' warn' : '')}, sub.join('・')) : null,
+      c.memo ? h('span', {class:'r2'}, '📝 ' + c.memo.split('\n')[0]) : null),
+    h('span', {class:'go', 'aria-hidden':'true'}, '›'));
+}
+function knownNames(){
+  const names = [ls.get(KEY_NAME), state.updatedBy, ...state.checks.map(c => c.who)].map(n => (n || '').trim()).filter(Boolean);
+  return [...new Set(['みんな', ...names])].slice(0, 8);
+}
+function openCheckEdit(id, preset){
+  const orig = id ? state.checks.find(c => c.id === id) : null;
+  const c = orig ? {...orig} : {id: uid(), cat: 'todo', text: '', done: false, who: '', due: '', memo: '', ...(preset || {})};
+  let cat = c.cat;
+  const catBtns = Object.entries(CATS).map(([k, C]) => h('button', {type:'button', onclick: () => setCat(k)}, `${C.icon} ${C.label}`));
+  const fText = h('input', {type:'text', id:'c_text', value: c.text});
+  const fWho = h('input', {type:'text', id:'c_who', value: c.who, placeholder:'例：母', autocomplete:'off'});
+  const fDue = h('input', {type:'date', id:'c_due', value: c.due});
+  const fMemo = h('textarea', {placeholder:'申し込みサイト、注意することなど'}, c.memo);
+  const dueWrap = h('div', {class:'f'}, h('label', {for:'c_due'}, 'いつまでに？ ', h('span', {class:'hint'}, '（空でもOK）')), fDue);
+  const textLbl = h('span');
+  function setCat(k){
+    cat = k;
+    catBtns.forEach((b, i) => b.className = Object.keys(CATS)[i] === k ? 'on' : '');
+    fText.placeholder = CATS[k].ph;
+    textLbl.textContent = k === 'pack' ? '持っていくもの' : 'やること';
+    dueWrap.hidden = k === 'pack';
+  }
+  function save(){
+    const text = fText.value.trim();
+    if (!text){ alert(cat === 'pack' ? '持っていくものを入れてください' : 'やることを入れてください'); fText.focus(); return; }
+    const n = {...c, cat, text, who: fWho.value.trim(), due: cat === 'todo' ? fDue.value : '', memo: fMemo.value.trim()};
+    if (orig) Object.assign(orig, n); else state.checks.push(n);
+    closeSheet(); commit(); toast('保存しました');
+  }
+  function del(){
+    if (!confirm(`「${orig.text}」を消しますか？`)) return;
+    state.checks = state.checks.filter(x => x !== orig);
+    closeSheet(); commit(); toast('消しました');
+  }
+  openSheet(
+    h('h3', null, orig ? '✏️ 準備リストを編集' : '＋ 準備リストに追加'),
+    h('div', {class:'f'}, h('span', {class:'lbl'}, '種類'), h('div', {class:'types air'}, catBtns)),
+    h('div', {class:'f'}, h('label', {for:'c_text'}, textLbl), fText),
+    h('div', {class:'f'}, h('label', {for:'c_who'}, 'だれが？ ', h('span', {class:'hint'}, '（空でもOK）')), fWho,
+      h('div', {class:'names'}, knownNames().map(n => h('button', {type:'button', onclick: () => fWho.value = n}, n)))),
+    dueWrap,
+    h('div', {class:'f'}, h('label', null, 'メモ'), fMemo),
+    h('div', {class:'btns'},
+      h('button', {class:'btn primary', type:'button', onclick: save}, '保存する'),
+      orig ? h('button', {class:'btn danger', type:'button', onclick: del}, 'これを消す') : null,
+      h('button', {class:'btn plain', type:'button', onclick: closeSheet}, 'やめる')));
+  setCat(cat);
+}
+function openSuggest(cat){
+  const have = new Set(state.checks.map(c => c.text));
+  const cands = SUGGEST[cat].filter(([t]) => !have.has(t));
+  const C = CATS[cat];
+  if (!cands.length){ toast(`おすすめの${C.label}は、もうすべて入っています`); return; }
+  const picked = new Set(cands.map((_, i) => i));
+  const addBtn = h('button', {class:'btn primary', type:'button', onclick: add});
+  const rows = cands.map(([t, memo], i) => {
+    const row = h('div', {class:'ck on', role:'checkbox', tabIndex: 0, onclick: () => flip(i, row), onkeydown: e => { if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); flip(i, row); } }},
+      h('span', {class:'cbox'}, h('span', {class:'cb'}, '✓')),
+      h('span', {class:'cbody'}, h('span', {class:'ct'}, t), memo ? h('span', {class:'r2'}, memo) : null));
+    row.setAttribute('aria-checked', 'true');
+    return row;
+  });
+  function flip(i, row){
+    picked.has(i) ? picked.delete(i) : picked.add(i);
+    const on = picked.has(i);
+    row.classList.toggle('on', on); row.setAttribute('aria-checked', String(on));
+    row.querySelector('.cb').textContent = on ? '✓' : '';
+    paint();
+  }
+  function paint(){ addBtn.textContent = `選んだ ${picked.size} 件を追加する`; addBtn.disabled = !picked.size; }
+  function add(){
+    for (const i of [...picked].sort((a, b) => a - b)){
+      const [text, memo] = cands[i];
+      state.checks.push({id: uid(), cat, text, done: false, who: '', due: '', memo: memo || ''});
+    }
+    const n = picked.size;
+    closeSheet(); commit(); toast(`${n}件 追加しました`);
+  }
+  paint();
+  openSheet(
+    h('h3', null, `💡 おすすめの${C.label}`),
+    h('div', {class:'explain'}, 'いらないものは押してチェックを外してください。追加したあとも、自由に直したり消したりできます。'),
+    h('div', {class:'tl sugg', style:'margin-top:12px'}, rows),
+    h('div', {class:'btns'}, addBtn, h('button', {class:'btn plain', type:'button', onclick: closeSheet}, 'やめる')));
 }
 
 // ----- sheets -----
@@ -1028,7 +1223,7 @@ async function readIncoming(){
   let local = null;
   try { local = normalize(JSON.parse(ls.get(KEY))); } catch {}
   const same = local && JSON.stringify(compact(local)) === JSON.stringify(compact(inc));
-  if (local && local.items.length && !same){
+  if (local && (local.items.length || local.checks.length) && !same){
     if (isDirty()){
       if (!confirm(`まだ家族に送っていない変更が手元にあります。\n\n届いたリンクの内容（${who(inc)}）に置きかえますか？\n\n「キャンセル」なら手元の内容のままにします。`)) return;
     } else if (inc.updatedAt && local.updatedAt && inc.updatedAt < local.updatedAt){
@@ -1046,7 +1241,7 @@ async function boot(){
   render();
 }
 window.addEventListener('hashchange', async () => { await readIncoming(); render(); });
-$('#btnAdd').addEventListener('click', () => openEdit(null));
+$('#btnAdd').addEventListener('click', () => page === 'prep' ? openCheckEdit(null) : openEdit(null));
 $('#btnShare').addEventListener('click', openShare);
 $('#btnShare2').addEventListener('click', openShare);
 $('#btnSettings').addEventListener('click', openSettings);
