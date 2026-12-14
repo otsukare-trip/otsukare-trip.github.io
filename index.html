@@ -191,9 +191,35 @@
   .toast[hidden]{display:none}
 
   /* ===== 準備リスト ===== */
-  .pagesw{margin-top:14px}
-  .pagesw button{padding:10px 4px;font-size:1rem}
-  .pagesw .cnt{display:inline-block;background:var(--pink);color:#fff;border-radius:999px;font-size:.72rem;padding:0 7px;margin-left:5px;font-weight:700;vertical-align:1px}
+  .pagehd{display:flex;align-items:baseline;gap:10px;margin:18px 2px 0}
+  .pagehd h2{margin:0;font-size:1.25rem}
+  .pagehd .sub{color:var(--muted);font-size:.9rem;white-space:nowrap}
+
+  /* ===== サイドメニュー ===== */
+  .title-l{display:flex;align-items:center;gap:10px;min-width:0}
+  .menu-btn{flex:none;width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:1.3rem;line-height:1;padding:0}
+  .navbg{position:fixed;inset:0;background:rgba(26,18,56,.45);z-index:15}
+  .navbg[hidden]{display:none}
+  .nav{position:fixed;top:0;bottom:0;left:0;width:min(80vw,290px);background:#fff;z-index:16;overflow-y:auto;
+    transform:translateX(-102%);transition:transform .22s ease;box-shadow:6px 0 24px rgba(46,36,112,.25);
+    padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .nav.open{transform:none}
+  .nav-hd{background:linear-gradient(170deg,#141a46 0%,#2e2470 55%,#6a3d9a 100%);color:#fff;padding:20px 18px 16px;font-weight:700;font-size:1.05rem}
+  .nav-hd small{display:block;font-weight:400;opacity:.8;font-size:.8rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-list{padding:10px}
+  .nav-list button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;border-radius:14px;padding:14px 14px;font-size:1.05rem;margin:2px 0}
+  .nav-list button .ni{flex:none;width:1.6em;text-align:center;font-size:1.2rem}
+  .nav-list button .nl{flex:1;min-width:0}
+  .nav-list button .cnt{flex:none;background:var(--pink);color:#fff;border-radius:999px;font-size:.75rem;padding:1px 9px;font-weight:700}
+  .nav-list button .cnt.ok{background:#e0f4f2;color:#1f7a73}
+  .nav-list button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+  .nav-list hr{border:0;border-top:1px solid var(--line);margin:8px 6px}
+  @media (min-width:1000px){
+    body{padding-left:270px}
+    .nav{width:270px;transform:none;box-shadow:none;border-right:1px solid var(--line);transition:none}
+    .navbg,.menu-btn{display:none!important}
+    .bottombar{left:270px}
+  }
   .ck{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line);padding:2px 8px 2px 4px}
   .ck:first-child{border-top:0}
   .ck.done{background:#fbf9fe}
@@ -221,9 +247,9 @@
   }
   @media (prefers-reduced-motion:reduce){ .sky,.sky2{animation:none} }
   @media print{
-    body{padding:0;background:#fff}
+    body{padding:0!important;background:#fff}
     header{background:#fff;color:#000;border-bottom:2px solid #000;border-radius:0}
-    .sky,.sky2,.castle,.hdr-btn,.edit-btn,.clocks,.dirty,.bottombar,.addday,.tdiff-card,.overlay,.toast,.viewsw,.row .go,.addrow,.ck .go{display:none!important}
+    .nav,.navbg,.menu-btn,.sky,.sky2,.castle,.hdr-btn,.edit-btn,.clocks,.dirty,.bottombar,.addday,.tdiff-card,.overlay,.toast,.viewsw,.row .go,.addrow,.ck .go{display:none!important}
     h1{text-shadow:none}
     .item,.row{break-inside:avoid;box-shadow:none}
     .tl{box-shadow:none}
@@ -261,7 +287,10 @@
   </svg>
   <div class="wrap hdr-in">
     <div class="title-row">
-      <h1 id="title"></h1>
+      <div class="title-l">
+        <button id="btnMenu" class="menu-btn" type="button" aria-label="メニュー" aria-controls="nav" aria-expanded="false">☰</button>
+        <h1 id="title"></h1>
+      </div>
       <button id="btnSettings" class="hdr-btn" type="button" aria-label="設定">⚙️<span class="lbl"> 設定</span></button>
     </div>
     <div id="updated" class="updated"></div>
@@ -271,6 +300,8 @@
 <div id="dirtyBar" class="dirty" hidden>
   <div class="wrap"><span>📮 未送信の変更があります</span><button id="btnShare2" type="button">家族に送る</button></div>
 </div>
+<div id="navbg" class="navbg" hidden></div>
+<nav id="nav" class="nav" aria-label="メニュー"></nav>
 <main id="main" class="wrap"></main>
 <div class="bottombar">
   <div class="wrap">
@@ -420,8 +451,8 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 function blank(){ return {v:1, title:'親父 定年退職おつかれさま旅行', mainTz:'America/New_York', items:[], checks:[], updatedBy:'', updatedAt:0}; }
 // 準備リスト：やること（手配など）と持ち物
 const CATS = {
-  todo:{icon:'📝', label:'やること', ph:'例：ESTAを申請する'},
-  pack:{icon:'🧳', label:'持ち物',   ph:'例：モバイルバッテリー'},
+  todo:{icon:'✅', label:'やること', page:'準備リスト', ph:'例：ESTAを申請する'},
+  pack:{icon:'🧳', label:'持ち物',   page:'持ち物',     ph:'例：モバイルバッテリー'},
 };
 function normalize(d){
   if (!d || typeof d !== 'object' || !Array.isArray(d.items)) throw new Error('bad');
@@ -463,7 +494,8 @@ const ls = {
 };
 let state = blank();
 let view = ls.get(KEY_VIEW) === 'card' ? 'card' : 'list'; // 見かたはこのスマホだけの設定（リンクには入れない）
-let page = ls.get(KEY_PAGE) === 'prep' ? 'prep' : 'plan'; // 行程／準備リスト（このスマホだけの設定）
+// 見ているページ：plan=行程表 / todo=準備リスト / pack=持ち物（このスマホだけの設定）
+let page = {prep:'todo', todo:'todo', pack:'pack'}[ls.get(KEY_PAGE)] || 'plan';
 let tdiffOpen = false;
 let last = {date:'', tz:''};
 const isDirty = () => ls.get(KEY_DIRTY) === '1';
@@ -508,16 +540,32 @@ function render(){
   $('#updated').textContent = state.updatedAt ? `最終更新 ${who(state)}` : 'まだ家族に送っていません';
   $('#dirtyBar').hidden = !isDirty();
   renderClocks();
-  $('#btnAdd').textContent = page === 'prep' ? '＋ やること・持ち物' : '＋ 予定を追加';
+  $('#btnAdd').textContent = page === 'plan' ? '＋ 予定を追加' : `＋ ${CATS[page].label}を追加`;
+  renderNav();
   const main = $('#main');
-  main.replaceChildren(renderPageSwitch(), ...(page === 'prep' ? renderPrep()
+  main.replaceChildren(...(page !== 'plan' ? renderPrep(page)
     : [renderTdiff(), ...(state.items.length ? [renderViewSwitch(), ...renderDays()] : [renderEmpty()])]));
 }
-function renderPageSwitch(){
-  const left = state.checks.filter(c => !c.done).length;
-  const b = (p, ...label) => h('button', {type:'button', class: page === p ? 'on' : '', onclick: () => { page = p; ls.set(KEY_PAGE, p); render(); window.scrollTo(0, 0); }}, label);
-  return h('div', {class:'viewsw pagesw', role:'group', 'aria-label':'ページ'},
-    b('plan', '🗓 行程'), b('prep', '✅ 準備リスト', left ? h('span', {class:'cnt'}, `あと${left}`) : null));
+// ----- サイドメニュー -----
+function goPage(p){ page = p; ls.set(KEY_PAGE, p); closeNav(); render(); window.scrollTo(0, 0); }
+function openNav(){ $('#nav').classList.add('open'); $('#navbg').hidden = false; $('#btnMenu').setAttribute('aria-expanded', 'true'); }
+function closeNav(){ $('#nav').classList.remove('open'); $('#navbg').hidden = true; $('#btnMenu').setAttribute('aria-expanded', 'false'); }
+function renderNav(){
+  const left = cat => state.checks.filter(c => c.cat === cat && !c.done).length;
+  const total = cat => state.checks.filter(c => c.cat === cat).length;
+  const badge = cat => !total(cat) ? null : left(cat) ? h('span', {class:'cnt'}, `あと${left(cat)}`) : h('span', {class:'cnt ok'}, '完了');
+  const item = (p, icon, label, extra) => h('button', {type:'button', class: page === p ? 'on' : '', 'aria-current': page === p ? 'page' : null, onclick: () => goPage(p)},
+    h('span', {class:'ni'}, icon), h('span', {class:'nl'}, label), extra);
+  const act = (icon, label, fn) => h('button', {type:'button', onclick: () => { closeNav(); fn(); }}, h('span', {class:'ni'}, icon), h('span', {class:'nl'}, label));
+  $('#nav').replaceChildren(
+    h('div', {class:'nav-hd'}, 'メニュー', h('small', null, state.title)),
+    h('div', {class:'nav-list'},
+      item('plan', '🗓', '行程表'),
+      item('todo', CATS.todo.icon, CATS.todo.page, badge('todo')),
+      item('pack', CATS.pack.icon, CATS.pack.page, badge('pack')),
+      h('hr'),
+      act('📮', '家族に送る', openShare),
+      act('⚙️', '設定', openSettings)));
 }
 function renderViewSwitch(){
   const b = (v, label) => h('button', {type:'button', class: view === v ? 'on' : '', onclick: () => { view = v; ls.set(KEY_VIEW, v); render(); }}, label);
@@ -793,19 +841,21 @@ const SUGGEST = {
 };
 const todayJst = () => wallIn('Asia/Tokyo', Date.now()).date;
 const dueKey = c => c.due || '9999';
-function renderPrep(){
-  return Object.keys(CATS).map(cat => {
-    const C = CATS[cat], list = state.checks.filter(c => c.cat === cat);
-    const done = list.filter(c => c.done).length;
-    const order = [...list.filter(c => !c.done).sort((a, b) => dueKey(a) < dueKey(b) ? -1 : dueKey(a) > dueKey(b) ? 1 : 0), ...list.filter(c => c.done)];
-    return h('section', {class:'day'},
-      h('h2', null, h('span', {class:'n'}, `${C.icon} ${C.label}`), list.length ? `${done} / ${list.length} 済み` : ''),
+function renderPrep(cat){
+  const C = CATS[cat], list = state.checks.filter(c => c.cat === cat);
+  const done = list.filter(c => c.done).length;
+  const order = [...list.filter(c => !c.done).sort((a, b) => dueKey(a) < dueKey(b) ? -1 : dueKey(a) > dueKey(b) ? 1 : 0), ...list.filter(c => c.done)];
+  return [
+    h('div', {class:'pagehd'}, h('h2', null, `${C.icon} ${C.page}`), list.length ? h('span', {class:'sub'}, `${done} / ${list.length} 済み`) : null),
+    h('section', {class:'day', style:'margin-top:12px'},
       list.length ? h('div', {class:'tl'}, order.map(renderCheck))
-        : h('div', {class:'empty-day'}, 'まだありません。「おすすめから選ぶ」で、よくある項目をまとめて入れられます'),
+        : h('div', {class:'card empty'},
+            h('div', {style:'font-size:2.4rem'}, C.icon),
+            h('div', {style:'font-weight:bold;font-size:1.1rem'}, `まだ${C.label}がありません`),
+            h('p', null, '「おすすめから選ぶ」で、よくある項目をまとめて入れられます')),
       h('div', {class:'addrow'},
         h('button', {class:'addday', type:'button', onclick: () => openCheckEdit(null, {cat})}, `＋ ${C.label}を追加`),
-        h('button', {class:'addday', type:'button', onclick: () => openSuggest(cat)}, '💡 おすすめから選ぶ')));
-  });
+        h('button', {class:'addday', type:'button', onclick: () => openSuggest(cat)}, '💡 おすすめから選ぶ')))];
 }
 function renderCheck(c){
   const late = !c.done && c.due && c.due < todayJst();
@@ -829,7 +879,7 @@ function openCheckEdit(id, preset){
   const orig = id ? state.checks.find(c => c.id === id) : null;
   const c = orig ? {...orig} : {id: uid(), cat: 'todo', text: '', done: false, who: '', due: '', memo: '', ...(preset || {})};
   let cat = c.cat;
-  const catBtns = Object.entries(CATS).map(([k, C]) => h('button', {type:'button', onclick: () => setCat(k)}, `${C.icon} ${C.label}`));
+  const catBtns = Object.entries(CATS).map(([k, C]) => h('button', {type:'button', onclick: () => setCat(k)}, `${C.icon} ${C.page}`));
   const fText = h('input', {type:'text', id:'c_text', value: c.text});
   const fWho = h('input', {type:'text', id:'c_who', value: c.who, placeholder:'例：母', autocomplete:'off'});
   const fDue = h('input', {type:'date', id:'c_due', value: c.due});
@@ -848,7 +898,7 @@ function openCheckEdit(id, preset){
     if (!text){ alert(cat === 'pack' ? '持っていくものを入れてください' : 'やることを入れてください'); fText.focus(); return; }
     const n = {...c, cat, text, who: fWho.value.trim(), due: cat === 'todo' ? fDue.value : '', memo: fMemo.value.trim()};
     if (orig) Object.assign(orig, n); else state.checks.push(n);
-    closeSheet(); commit(); toast('保存しました');
+    closeSheet(); commit(); toast(page !== 'plan' && cat !== page ? `「${CATS[cat].page}」に入れました` : '保存しました');
   }
   function del(){
     if (!confirm(`「${orig.text}」を消しますか？`)) return;
@@ -857,7 +907,7 @@ function openCheckEdit(id, preset){
   }
   openSheet(
     h('h3', null, orig ? '✏️ 準備リストを編集' : '＋ 準備リストに追加'),
-    h('div', {class:'f'}, h('span', {class:'lbl'}, '種類'), h('div', {class:'types air'}, catBtns)),
+    h('div', {class:'f'}, h('span', {class:'lbl'}, 'どのリスト？'), h('div', {class:'types air'}, catBtns)),
     h('div', {class:'f'}, h('label', {for:'c_text'}, textLbl), fText),
     h('div', {class:'f'}, h('label', {for:'c_who'}, 'だれが？ ', h('span', {class:'hint'}, '（空でもOK）')), fWho,
       h('div', {class:'names'}, knownNames().map(n => h('button', {type:'button', onclick: () => fWho.value = n}, n)))),
@@ -1241,7 +1291,10 @@ async function boot(){
   render();
 }
 window.addEventListener('hashchange', async () => { await readIncoming(); render(); });
-$('#btnAdd').addEventListener('click', () => page === 'prep' ? openCheckEdit(null) : openEdit(null));
+$('#btnAdd').addEventListener('click', () => page === 'plan' ? openEdit(null) : openCheckEdit(null, {cat: page}));
+$('#btnMenu').addEventListener('click', openNav);
+$('#navbg').addEventListener('click', closeNav);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); });
 $('#btnShare').addEventListener('click', openShare);
 $('#btnShare2').addEventListener('click', openShare);
 $('#btnSettings').addEventListener('click', openSettings);
