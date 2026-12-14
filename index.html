@@ -197,15 +197,16 @@
 
   /* ===== サイドメニュー ===== */
   .title-l{display:flex;align-items:center;gap:10px;min-width:0}
-  .menu-btn{flex:none;width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:1.3rem;line-height:1;padding:0}
+  .navtab{position:fixed;top:50%;left:0;transform:translateY(-50%);z-index:17;width:28px;height:68px;padding:0;border:0;border-radius:0 14px 14px 0;
+    background:var(--grad);color:#fff;font-size:1.4rem;font-weight:700;line-height:1;box-shadow:3px 0 12px rgba(46,36,112,.3);transition:left .22s ease}
+  body.nav-open .navtab{left:min(80vw,290px)}
   .navbg{position:fixed;inset:0;background:rgba(26,18,56,.45);z-index:15}
   .navbg[hidden]{display:none}
   .nav{position:fixed;top:0;bottom:0;left:0;width:min(80vw,290px);background:#fff;z-index:16;overflow-y:auto;
     transform:translateX(-102%);transition:transform .22s ease;box-shadow:6px 0 24px rgba(46,36,112,.25);
     padding-bottom:calc(16px + env(safe-area-inset-bottom))}
-  .nav.open{transform:none}
+  body.nav-open .nav{transform:none}
   .nav-hd{background:linear-gradient(170deg,#141a46 0%,#2e2470 55%,#6a3d9a 100%);color:#fff;padding:20px 18px 16px;font-weight:700;font-size:1.05rem}
-  .nav-hd small{display:block;font-weight:400;opacity:.8;font-size:.8rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .nav-list{padding:10px}
   .nav-list button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;border-radius:14px;padding:14px 14px;font-size:1.05rem;margin:2px 0}
   .nav-list button .ni{flex:none;width:1.6em;text-align:center;font-size:1.2rem}
@@ -215,10 +216,11 @@
   .nav-list button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
   .nav-list hr{border:0;border-top:1px solid var(--line);margin:8px 6px}
   @media (min-width:1000px){
-    body{padding-left:270px}
-    .nav{width:270px;transform:none;box-shadow:none;border-right:1px solid var(--line);transition:none}
-    .navbg,.menu-btn{display:none!important}
-    .bottombar{left:270px}
+    .nav{width:270px;box-shadow:none;border-right:1px solid var(--line)}
+    .navbg{display:none!important}
+    body.nav-open{padding-left:270px}
+    body.nav-open .bottombar{left:270px}
+    body.nav-open .navtab{left:270px}
   }
   .ck{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line);padding:2px 8px 2px 4px}
   .ck:first-child{border-top:0}
@@ -249,7 +251,7 @@
   @media print{
     body{padding:0!important;background:#fff}
     header{background:#fff;color:#000;border-bottom:2px solid #000;border-radius:0}
-    .nav,.navbg,.menu-btn,.sky,.sky2,.castle,.hdr-btn,.edit-btn,.clocks,.dirty,.bottombar,.addday,.tdiff-card,.overlay,.toast,.viewsw,.row .go,.addrow,.ck .go{display:none!important}
+    .nav,.navbg,.navtab,.sky,.sky2,.castle,.hdr-btn,.edit-btn,.clocks,.dirty,.bottombar,.addday,.tdiff-card,.overlay,.toast,.viewsw,.row .go,.addrow,.ck .go{display:none!important}
     h1{text-shadow:none}
     .item,.row{break-inside:avoid;box-shadow:none}
     .tl{box-shadow:none}
@@ -287,10 +289,7 @@
   </svg>
   <div class="wrap hdr-in">
     <div class="title-row">
-      <div class="title-l">
-        <button id="btnMenu" class="menu-btn" type="button" aria-label="メニュー" aria-controls="nav" aria-expanded="false">☰</button>
-        <h1 id="title"></h1>
-      </div>
+      <h1 id="title"></h1>
       <button id="btnSettings" class="hdr-btn" type="button" aria-label="設定">⚙️<span class="lbl"> 設定</span></button>
     </div>
     <div id="updated" class="updated"></div>
@@ -302,6 +301,7 @@
 </div>
 <div id="navbg" class="navbg" hidden></div>
 <nav id="nav" class="nav" aria-label="メニュー"></nav>
+<button id="navTab" class="navtab" type="button" aria-controls="nav" aria-expanded="false" aria-label="メニューを開く">›</button>
 <main id="main" class="wrap"></main>
 <div class="bottombar">
   <div class="wrap">
@@ -547,9 +547,21 @@ function render(){
     : [renderTdiff(), ...(state.items.length ? [renderViewSwitch(), ...renderDays()] : [renderEmpty()])]));
 }
 // ----- サイドメニュー -----
+// スマホ：矢印で開いて、選んだら閉じる。広い画面：開いたまま使える（開閉はこの端末で覚えておく）
+const KEY_NAV = 'family-trip-nav';
+const wide = () => matchMedia('(min-width:1000px)').matches;
+function setNav(open){
+  document.body.classList.toggle('nav-open', open);
+  $('#navbg').hidden = !open || wide();
+  const t = $('#navTab');
+  t.textContent = open ? '‹' : '›';
+  t.setAttribute('aria-expanded', String(open));
+  t.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+}
+const navIsOpen = () => document.body.classList.contains('nav-open');
+function toggleNav(){ const o = !navIsOpen(); setNav(o); if (wide()) ls.set(KEY_NAV, o ? 'open' : 'closed'); }
+function closeNav(){ if (!wide()) setNav(false); }
 function goPage(p){ page = p; ls.set(KEY_PAGE, p); closeNav(); render(); window.scrollTo(0, 0); }
-function openNav(){ $('#nav').classList.add('open'); $('#navbg').hidden = false; $('#btnMenu').setAttribute('aria-expanded', 'true'); }
-function closeNav(){ $('#nav').classList.remove('open'); $('#navbg').hidden = true; $('#btnMenu').setAttribute('aria-expanded', 'false'); }
 function renderNav(){
   const left = cat => state.checks.filter(c => c.cat === cat && !c.done).length;
   const total = cat => state.checks.filter(c => c.cat === cat).length;
@@ -558,7 +570,7 @@ function renderNav(){
     h('span', {class:'ni'}, icon), h('span', {class:'nl'}, label), extra);
   const act = (icon, label, fn) => h('button', {type:'button', onclick: () => { closeNav(); fn(); }}, h('span', {class:'ni'}, icon), h('span', {class:'nl'}, label));
   $('#nav').replaceChildren(
-    h('div', {class:'nav-hd'}, 'メニュー', h('small', null, state.title)),
+    h('div', {class:'nav-hd'}, 'メニュー'),
     h('div', {class:'nav-list'},
       item('plan', '🗓', '行程表'),
       item('todo', CATS.todo.icon, CATS.todo.page, badge('todo')),
@@ -1292,7 +1304,9 @@ async function boot(){
 }
 window.addEventListener('hashchange', async () => { await readIncoming(); render(); });
 $('#btnAdd').addEventListener('click', () => page === 'plan' ? openEdit(null) : openCheckEdit(null, {cat: page}));
-$('#btnMenu').addEventListener('click', openNav);
+$('#navTab').addEventListener('click', toggleNav);
+setNav(wide() && ls.get(KEY_NAV) !== 'closed');
+matchMedia('(min-width:1000px)').addEventListener('change', () => setNav(wide() && ls.get(KEY_NAV) !== 'closed'));
 $('#navbg').addEventListener('click', closeNav);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); });
 $('#btnShare').addEventListener('click', openShare);
